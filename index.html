@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Tiefenglut</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Ein Tauchboot gegen leuchtende Tiefsee-Schwärme. Arcade-Spiel für Handy und PC.">
+<meta name="theme-color" content="#04161d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tiefenglut">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root { --l: env(safe-area-inset-left, 0px); --o: env(safe-area-inset-top, 0px); --r: env(safe-area-inset-right, 0px); --u: env(safe-area-inset-bottom, 0px); }
+html, body { margin: 0; height: 100%; background: #04161d; color: #fff1dc; overflow: hidden; touch-action: none; overscroll-behavior: none;
+	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; font: 500 17px/1.4 -apple-system, "Segoe UI", sans-serif; }
+#canvas { display: block; position: fixed; inset: 0; outline: none; touch-action: none; }
+#rand { position: fixed; visibility: hidden; padding: var(--o) var(--r) var(--u) var(--l); }
+#laden, #drehen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; }
+#laden { background: radial-gradient(ellipse at 50% 20%, #0f5561, #04161d 70%); transition: opacity .5s; }
+#laden img { width: 112px; height: 112px; border-radius: 26px; }
+#laden h1 { margin: 0; font-size: 30px; letter-spacing: .14em; color: #ffb26b; }
+#balken { width: min(300px, 60vw); height: 8px; border-radius: 4px; background: #0b343c; overflow: hidden; }
+#balken i { display: block; height: 100%; width: 0; background: #a9f2de; border-radius: 4px; }
+#text { min-height: 1.4em; max-width: 34em; color: #a9f2de; }
+#drehen { display: none; background: #04161df2; z-index: 5; font-size: 20px; }
+#drehen b { display: block; width: 84px; height: 46px; border: 4px solid #a9f2de; border-radius: 10px; animation: kipp 2.4s ease-in-out infinite; }
+@keyframes kipp { 0%, 25% { transform: rotate(-90deg); } 60%, 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { #drehen b { animation: none; } }
+@media (orientation: portrait) and (pointer: coarse) { #drehen { display: flex; } }
+#hinweis { display: none; position: fixed; z-index: 6; left: 50%; bottom: calc(12px + var(--u)); transform: translateX(-50%); width: min(430px, calc(100vw - 32px)); box-sizing: border-box;
+	background: #0c3b45; border: 1px solid #3fb8b0; border-radius: 18px; padding: 12px 14px 12px 18px; align-items: center; gap: 12px; font-size: 15px; }
+#hinweis button { font: inherit; font-weight: 700; color: #2b0a0c; background: #ff7a63; border: 0; border-radius: 12px; min-height: 44px; padding: 0 16px; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Dein Browser kann das Spiel nicht anzeigen.</canvas>
+<div id="rand"></div>
+<div id="laden"><img src="icon-192.png" alt=""><h1>TIEFENGLUT</h1><div id="balken"><i></i></div><div id="text" role="status">Das Boot wird klargemacht …</div></div>
+<div id="drehen"><b></b><span>Dreh dein Handy ins Querformat.</span></div>
+<div id="hinweis"><span>Als App spielen: In Safari auf „Teilen“ tippen und „Zum Home-Bildschirm“ wählen. Rekorde aus dem Browser werden nicht übernommen.</span><button type="button">Okay</button></div>
+<script>
+// Ränder für Kameraaussparung und Home-Balken, in Bildpunkten der Seite
+function tgRand() {
+	const s = getComputedStyle(document.getElementById('rand')), z = (k) => parseFloat(s[k]) || 0;
+	return JSON.stringify([z('paddingLeft'), z('paddingTop'), z('paddingRight'), z('paddingBottom'), window.innerHeight]);
+}
+// Musik: lädt jedes Stück erst bei Bedarf, blendet über und dämpft in der Pause
+const tgMusik = (() => {
+	let ctx, laut, filter, jetzt = null, wunsch = '', staerke = 0.56, dumpf = false;
+	const puffer = new Map();
+	function auf() {
+		if (ctx) return;
+		ctx = new (window.AudioContext || window.webkitAudioContext)();
+		filter = ctx.createBiquadFilter();
+		filter.type = 'lowpass';
+		filter.frequency.value = dumpf ? 700 : 20000;
+		laut = ctx.createGain();
+		laut.gain.value = staerke * staerke;
+		filter.connect(laut).connect(ctx.destination);
+	}
+	async function hole(n) {
+		if (!puffer.has(n)) {
+			puffer.set(n, fetch('musik/' + n + '.ogg').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)));
+			puffer.get(n).catch(() => puffer.delete(n));
+			for (const k of puffer.keys()) if (puffer.size > 3 && k !== n && k !== wunsch) puffer.delete(k);   // Speicher schonen
+		}
+		return puffer.get(n);
+	}
+	async function start() {
+		if (!ctx || !wunsch || (jetzt && jetzt.n === wunsch)) return;
+		const n = wunsch;
+		let b;
+		try { b = await hole(n); } catch (e) { console.warn('Musik fehlt:', n, e); return; }
+		if (n !== wunsch || (jetzt && jetzt.n === n)) return;
+		const t = ctx.currentTime, g = ctx.createGain(), q = ctx.createBufferSource();
+		if (jetzt) { jetzt.g.gain.cancelScheduledValues(t); jetzt.g.gain.setTargetAtTime(0, t, 0.35); jetzt.q.stop(t + 1.8); }
+		q.buffer = b; q.loop = true;
+		g.gain.setValueAtTime(0, t);
+		g.gain.linearRampToValueAtTime(0.5, t + 0.9);
+		q.connect(g).connect(filter);
+		q.start();
+		jetzt = { n, g, q };
+	}
+	function wecke() {
+		auf();
+		if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {});
+		start();
+	}
+	for (const e of ['touchend', 'pointerup', 'keydown']) window.addEventListener(e, wecke, { capture: true, passive: true });
+	document.addEventListener('visibilitychange', () => {
+		if (!ctx) return;
+		if (document.hidden) ctx.suspend(); else ctx.resume().catch(() => {});
+	});
+	return {
+		spiele(n) { wunsch = n; start(); },
+		laut(v) { staerke = v; if (ctx) laut.gain.setTargetAtTime(v * v, ctx.currentTime, 0.05); },
+		dumpf(a) { dumpf = a; if (ctx) filter.frequency.setTargetAtTime(a ? 700 : 20000, ctx.currentTime, 0.08); },
+		stand: () => ({ ctx: ctx && ctx.state, wunsch, spielt: jetzt && jetzt.n, stuecke: [...puffer.keys()] }),
+	};
+})();
+</script>
+<script src="index.js"></script>
+<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":32028464,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+(async () => {
+	const $ = (s) => document.querySelector(s), text = $('#text'), balken = $('#balken i');
+	const fehler = (e) => { console.error(e); text.textContent = 'Das Spiel konnte nicht starten: ' + (e && e.message ? e.message : e); };
+	addEventListener('contextmenu', (e) => e.preventDefault());
+	addEventListener('gesturestart', (e) => e.preventDefault());
+	// Offline-Speicher. Liegt eine neue Fassung bereit, wird sie vor dem Start übernommen.
+	if ('serviceWorker' in navigator) {
+		try {
+			const alt = await navigator.serviceWorker.getRegistration();
+			if (alt && alt.waiting && navigator.serviceWorker.controller) {
+				await new Promise((ok) => {
+					navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true });
+					setTimeout(ok, 3000);
+					alt.waiting.postMessage('uebernehmen');
+				});
+				location.reload();
+				return;
+			}
+		} catch (e) { console.warn(e); }
+	}
+	if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+	const fehlt = Engine.getMissingFeatures({ threads: false });
+	if (fehlt.length) return fehler('Dieser Browser unterstützt nicht: ' + fehlt.join(', '));
+	const probe = new URLSearchParams(location.search).get('probe');
+	if (/^\d{1,2}$/.test(probe || '')) GODOT_CONFIG.args = ['--', 'probe=' + probe];
+	const engine = new Engine(GODOT_CONFIG);
+	try {
+		await engine.startGame({ onProgress(a, b) {
+			if (b > 0) {
+				balken.style.width = Math.min(100, a / b * 100) + '%';
+				text.textContent = a < b ? 'Lädt ' + (a / 1048576).toFixed(0) + ' von ' + (b / 1048576).toFixed(0) + ' MB' : 'Gleich geht es los …';
+			}
+		} });
+	} catch (e) { return fehler(e); }
+	if ('serviceWorker' in navigator) setTimeout(() => navigator.serviceWorker.register('sw.js').catch(console.warn), 4000);
+	$('#laden').style.opacity = 0;
+	setTimeout(() => $('#laden').remove(), 600);
+	const app = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+	let gesehen = false;
+	try { gesehen = localStorage.getItem('tg-hinweis'); } catch (e) {}
+	if (/iPhone|iPad/.test(navigator.userAgent) && !app && !gesehen) {
+		$('#hinweis').style.display = 'flex';
+		$('#hinweis button').onclick = () => { $('#hinweis').remove(); try { localStorage.setItem('tg-hinweis', '1'); } catch (e) {} };
+	}
+})();
+</script>
+</body>
+</html>
+
