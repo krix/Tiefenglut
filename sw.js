@@ -1,5 +1,5 @@
 // Offline-Speicher: Jede Fassung liegt vollständig in einem eigenen Speicher. Kennung und Dateiliste setzt tools/web_bauen.sh.
-const STAND = 'tiefenglut-07381dce1453';
+const STAND = 'tiefenglut-27158fbed722';
 const DATEIEN = ['./', 'index.js', 'index.wasm', 'index.pck', 'index.audio.position.worklet.js', 'index.audio.worklet.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'musik/boss.ogg', 'musik/finale.ogg', 'musik/menu.ogg', 'musik/world0.ogg', 'musik/world1.ogg', 'musik/world2.ogg', 'musik/world3.ogg', 'musik/world4.ogg', 'musik/world5.ogg'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(STAND).then((c) =>
 	Promise.all(DATEIEN.map((d) => fetch(d, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(d); return c.put(d, r); }))))));

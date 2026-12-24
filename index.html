@@ -19,19 +19,14 @@ html, body { margin: 0; height: 100%; background: #04161d; color: #fff1dc; overf
 	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; font: 500 17px/1.4 -apple-system, "Segoe UI", sans-serif; }
 #canvas { display: block; position: fixed; inset: 0; outline: none; touch-action: none; }
 #rand { position: fixed; visibility: hidden; padding: var(--o) var(--r) var(--u) var(--l); }
-#laden, #drehen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; }
+#laden { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; }
 #laden { background: radial-gradient(ellipse at 50% 20%, #0f5561, #04161d 70%); transition: opacity .5s; }
 #laden img { width: 112px; height: 112px; border-radius: 26px; }
 #laden h1 { margin: 0; font-size: 30px; letter-spacing: .14em; color: #ffb26b; }
 #balken { width: min(300px, 60vw); height: 8px; border-radius: 4px; background: #0b343c; overflow: hidden; }
 #balken i { display: block; height: 100%; width: 0; background: #a9f2de; border-radius: 4px; }
 #text { min-height: 1.4em; max-width: 34em; color: #a9f2de; }
-#drehen { display: none; background: #04161df2; z-index: 5; font-size: 20px; }
-#drehen b { display: block; width: 84px; height: 46px; border: 4px solid #a9f2de; border-radius: 10px; animation: kipp 2.4s ease-in-out infinite; }
-@keyframes kipp { 0%, 25% { transform: rotate(-90deg); } 60%, 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { #drehen b { animation: none; } }
-@media (orientation: portrait) and (pointer: coarse) { #drehen { display: flex; } }
-#hinweis { display: none; position: fixed; z-index: 6; left: 50%; bottom: calc(12px + var(--u)); transform: translateX(-50%); width: min(430px, calc(100vw - 32px)); box-sizing: border-box;
+#hinweis { display: none; position: fixed; z-index: 6; left: 50%; top: calc(12px + var(--o)); transform: translateX(-50%); width: min(430px, calc(100vw - 32px)); box-sizing: border-box;
 	background: #0c3b45; border: 1px solid #3fb8b0; border-radius: 18px; padding: 12px 14px 12px 18px; align-items: center; gap: 12px; font-size: 15px; }
 #hinweis button { font: inherit; font-weight: 700; color: #2b0a0c; background: #ff7a63; border: 0; border-radius: 12px; min-height: 44px; padding: 0 16px; }
 </style>
@@ -40,7 +35,6 @@ html, body { margin: 0; height: 100%; background: #04161d; color: #fff1dc; overf
 <canvas id="canvas" tabindex="0">Dein Browser kann das Spiel nicht anzeigen.</canvas>
 <div id="rand"></div>
 <div id="laden"><img src="icon-192.png" alt=""><h1>TIEFENGLUT</h1><div id="balken"><i></i></div><div id="text" role="status">Das Boot wird klargemacht …</div></div>
-<div id="drehen"><b></b><span>Dreh dein Handy ins Querformat.</span></div>
 <div id="hinweis"><span>Als App spielen: In Safari auf „Teilen“ tippen und „Zum Home-Bildschirm“ wählen. Rekorde aus dem Browser werden nicht übernommen.</span><button type="button">Okay</button></div>
 <script>
 // Ränder für Kameraaussparung und Home-Balken, in Bildpunkten der Seite
@@ -105,7 +99,7 @@ const tgMusik = (() => {
 </script>
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":32028464,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":32030960,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 (async () => {
 	const $ = (s) => document.querySelector(s), text = $('#text'), balken = $('#balken i');
 	const fehler = (e) => { console.error(e); text.textContent = 'Das Spiel konnte nicht starten: ' + (e && e.message ? e.message : e); };
